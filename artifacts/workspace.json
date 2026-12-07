@@ -1,0 +1,17 @@
+{
+  "root": "/home/dev/feedback/uid72968",
+  "B": "/home/dev/feedback/uid72968",
+  "sha": "900ac8f74d8bb3aceaabfb762beda950a0105e04",
+  "wslDistro": "Ubuntu-26.04",
+  "source": {
+    "owner": "recastnavigation",
+    "repo": "recastnavigation",
+    "sha": "900ac8f74d8bb3aceaabfb762beda950a0105e04"
+  },
+  "fork": {
+    "owner": "RobertaWilde",
+    "repo": "recastnavigation",
+    "cloneUrl": "https://github.com/RobertaWilde/recastnavigation.git"
+  },
+  "at": "2026-12-07T18:31:45.914Z"
+}

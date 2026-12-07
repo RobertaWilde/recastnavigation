@@ -62,6 +62,40 @@ It is recommended to add the source directories `DebugUtils`, `Detour`, `DetourC
 - *DetourCrowd*: Runtime movement, obstacle avoidance and crowd sim systems
 - *DetourTileCache*: Runtime navmesh dynamic obstacle and re-baking system
 
+### Local Tile Rebuilds
+
+For a tiled `dtNavMesh`, use `dtTileRebuildCoordinator` to rebuild only changed tiles instead of recreating the whole navigation mesh. The coordinator owns a table of `dtTileRebuildRecord` rows. Each row stores the tile coordinate and reference, dirty state, cached adjacency relations, and the monotonic rebuild generation.
+
+The application still runs its Recast tile pipeline and converts the resulting `rcPolyMesh` (and optional detail mesh) with `dtCreateNavMeshData`. The builder callback returns the tile data to the coordinator:
+
+```cpp
+static dtStatus buildChangedTile(void* userData,
+                                 const dtTileRebuildBuildRequest* request,
+                                 dtTileRebuildBuildResult* result)
+{
+    TileBakeContext* bake = static_cast<TileBakeContext*>(userData);
+
+    // Build only request->x/request->y/request->layer from the updated terrain.
+    dtNavMeshCreateParams params;
+    // Fill params from the Recast tile mesh and set params.tileX/tileY/tileLayer.
+    if (!dtCreateNavMeshData(&params, &result->data, &result->dataSize))
+        return DT_FAILURE | DT_OUT_OF_MEMORY;
+
+    result->flags = DT_TILE_FREE_DATA;
+    return DT_SUCCESS;
+}
+
+dtTileRebuildCoordinator* rebuilds = dtAllocTileRebuildCoordinator(navMesh);
+rebuilds->markDirty(changedTileX, changedTileY, 0);
+
+dtTileRebuildValidationReport report;
+dtStatus status = rebuilds->rebuildDirtyTiles(buildChangedTile, &bakeContext, &report);
+```
+
+When a terrain change crosses a tile border, mark every tile whose geometry or portal edges changed. Adjacent dirty rows are processed as one batch; each replacement removes the old tile links and `dtNavMesh::addTile` reconnects the affected cardinal seams and cross-tile links. `rebuildDirtyTiles` then validates that polygon references resolve and that portal edges have matching bidirectional seam links. A non-zero `seamErrorCount` or `brokenLinkCount` means the rebuilt table is inconsistent and should not be published to gameplay queries.
+
+For threaded query systems, install `dtTileRebuildLockCallbacks` backed by a reader/writer lock. Query code should construct `dtTileRebuildCoordinator::QueryGuard` around each complete `dtNavMeshQuery` operation. Rebuild commits take the exclusive callback; the Recast data build runs before the commit lock so expensive rasterization does not block queries. The coordinator itself serializes rebuild calls; multiple rebuild threads should still be synchronized by the application's update loop.
+
 ### Installation through vcpkg
 
 If you are using the [vcpkg](https://github.com/Microsoft/vcpkg/) dependency manager you can alternatively download, build, and install Recast with:
